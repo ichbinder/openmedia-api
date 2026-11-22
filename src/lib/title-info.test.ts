@@ -57,6 +57,15 @@ describe("getTitleInfos", () => {
     expect(result.get("movie-9004")).toMatchObject({ originalLanguage: "en", voteCount: 300 });
   });
 
+  it("keeps the stale row when the refetch fails", async () => {
+    await prisma.titleInfo.create({
+      data: { kind: "movie", tmdbId: 9005, name: "Heat", year: 1995, genres: [], overview: "", fetchedAt: new Date() },
+    });
+    mockGet.mockResolvedValue(null);
+    const result = await getTitleInfos([{ kind: "movie", tmdbId: 9005 }]);
+    expect(result.get("movie-9005")).toMatchObject({ name: "Heat", year: 1995 });
+  });
+
   it("leaves unknown titles out of the map", async () => {
     mockGet.mockResolvedValue(null);
     const result = await getTitleInfos([{ kind: "show", tmdbId: 9002 }]);

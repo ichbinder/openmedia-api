@@ -78,9 +78,11 @@ export async function getTitleInfos(items: Item[], now = new Date()): Promise<Ma
       })
     : [];
   const result = new Map<string, TitleInfoView>();
+  const stale = new Map<string, (typeof rows)[number]>();
   for (const row of rows) {
     const fresh = now.getTime() - row.fetchedAt.getTime() < TTL_MS && row.originalLanguage !== null;
     if (fresh) result.set(titleKey(row as Item), toView(row));
+    else stale.set(titleKey(row as Item), row);
   }
 
   const missing = unique.filter((i) => !result.has(titleKey(i)));
@@ -88,7 +90,7 @@ export async function getTitleInfos(items: Item[], now = new Date()): Promise<Ma
   const worker = async () => {
     while (next < missing.length) {
       const item = missing[next++];
-      const row = await fetchInfo(item, now);
+      const row = (await fetchInfo(item, now)) ?? stale.get(titleKey(item));
       if (row) result.set(titleKey(item), toView(row));
     }
   };
