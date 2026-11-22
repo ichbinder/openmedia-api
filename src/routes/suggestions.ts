@@ -4,6 +4,7 @@ import prisma from "../lib/prisma.js";
 import { getAiSettings } from "../lib/ai-settings-service.js";
 import { excludedKeys } from "../lib/candidates.js";
 import { getTitleInfos, titleKey } from "../lib/title-info.js";
+import { isWanted } from "../lib/title-rules.js";
 import { isRunning, requestRefresh } from "../lib/suggestion-run.js";
 import type { Kind } from "../lib/title-meta.js";
 
@@ -42,7 +43,7 @@ router.get("/", async (req: AuthRequest, res: Response) => {
         .filter((s) => s.row === key)
         .flatMap((s) => {
           const info = infos.get(titleKey({ kind: s.kind as Kind, tmdbId: s.tmdbId }));
-          return info
+          return info && isWanted(info)
             ? [{ kind: s.kind, tmdbId: s.tmdbId, name: info.name, year: info.year, posterPath: info.posterPath, reason: s.reason }]
             : [];
         });

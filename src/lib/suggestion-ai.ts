@@ -2,6 +2,7 @@ import type { Candidate, Hint } from "./candidates.js";
 import type { TasteView } from "./taste-service.js";
 import type { Verdict } from "./taste.js";
 import { titleKey } from "./title-info.js";
+import { isWanted, MIN_YEAR } from "./title-rules.js";
 import type { Kind } from "./title-meta.js";
 
 type Message = { role: "system" | "user"; content: string };
@@ -14,6 +15,11 @@ export const HARD_EXCLUSION_RULE =
   "Ein Titel, der gegen die Grenze irgendeiner Person verstößt, darf in keine Reihe. " +
   "Prüfe jeden Kandidaten gegen die Grenzen ALLER Personen; eine Grenze gilt auch dann, wenn eine andere Person den Titel mögen würde. " +
   "Im Zweifel lass den Titel weg.";
+
+export const ERA_RULE =
+  `Nur Titel ab ${MIN_YEAR}; ältere Titel nie. Je neuer, desto besser: bevorzuge neuere Titel, ` +
+  "nimm Titel aus den späten 80ern, 90ern und 2000ern aber gern, wenn sie besonders gut passen. " +
+  "Anime (japanische Animation) nur, wenn er sehr bekannt und beliebt ist; keine kleinen oder Low-Budget-Anime.";
 
 const LIMIT_LABELS: Record<string, string> = {
   gewalt_selbstzweck: "Gewalt als Selbstzweck",
@@ -43,6 +49,7 @@ function systemPrompt(because: string | null): string {
     "- serien: nur Serien.",
     "- perlen: nur Titel, die älter als 3 Jahre sind.",
     "Jeder Titel darf nur in einer Reihe vorkommen. Schlage nie bereits bewertete, gesehene oder abgelehnte Titel vor.",
+    ERA_RULE,
     HARD_EXCLUSION_RULE,
   ].join("\n");
 }
@@ -123,7 +130,7 @@ export function parseSuggestions(json: unknown, candidates: Candidate[], now: Da
       if (!isRecord(entry) || typeof entry.id !== "string") continue;
       const c = byKey.get(entry.id);
       const reason = cleanReason(entry.reason);
-      if (!c || !reason || used.has(entry.id) || !allowed(row, c, maxYear)) continue;
+      if (!c || !reason || used.has(entry.id) || !isWanted(c) || !allowed(row, c, maxYear)) continue;
       used.add(entry.id);
       items.push({ kind: c.kind, tmdbId: c.tmdbId, reason });
     }

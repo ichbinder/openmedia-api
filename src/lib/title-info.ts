@@ -14,6 +14,9 @@ export type TitleInfoView = {
   genres: string[];
   overview: string;
   posterPath: string | null;
+  originalLanguage: string;
+  voteCount: number;
+  voteAverage: number;
 };
 
 type Item = { kind: Kind; tmdbId: number };
@@ -28,6 +31,9 @@ const toView = (row: {
   genres: string[];
   overview: string;
   posterPath: string | null;
+  originalLanguage: string | null;
+  voteCount: number | null;
+  voteAverage: number | null;
 }): TitleInfoView => ({
   kind: row.kind as Kind,
   tmdbId: row.tmdbId,
@@ -36,6 +42,9 @@ const toView = (row: {
   genres: row.genres,
   overview: row.overview,
   posterPath: row.posterPath,
+  originalLanguage: row.originalLanguage ?? "",
+  voteCount: row.voteCount ?? 0,
+  voteAverage: row.voteAverage ?? 0,
 });
 
 async function fetchInfo({ kind, tmdbId }: Item, now: Date) {
@@ -49,6 +58,9 @@ async function fetchInfo({ kind, tmdbId }: Item, now: Date) {
     genres: ((body?.genres ?? []) as { name?: string }[]).flatMap((g) => (g.name ? [g.name] : [])),
     overview: String(body?.overview ?? "").slice(0, OVERVIEW_MAX),
     posterPath: (body?.poster_path as string | null) ?? null,
+    originalLanguage: String(body?.original_language ?? ""),
+    voteCount: Number(body?.vote_count) || 0,
+    voteAverage: Number(body?.vote_average) || 0,
     fetchedAt: now,
   };
   return prisma.titleInfo.upsert({
@@ -67,7 +79,8 @@ export async function getTitleInfos(items: Item[], now = new Date()): Promise<Ma
     : [];
   const result = new Map<string, TitleInfoView>();
   for (const row of rows) {
-    if (now.getTime() - row.fetchedAt.getTime() < TTL_MS) result.set(titleKey(row as Item), toView(row));
+    const fresh = now.getTime() - row.fetchedAt.getTime() < TTL_MS && row.originalLanguage !== null;
+    if (fresh) result.set(titleKey(row as Item), toView(row));
   }
 
   const missing = unique.filter((i) => !result.has(titleKey(i)));

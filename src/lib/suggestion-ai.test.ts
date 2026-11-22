@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { buildMessages, parseSuggestions, HARD_EXCLUSION_RULE } from "./suggestion-ai.js";
+import { buildMessages, parseSuggestions, HARD_EXCLUSION_RULE, ERA_RULE } from "./suggestion-ai.js";
 import type { Candidate, Hint } from "./candidates.js";
 import type { TasteView } from "./taste-service.js";
 
@@ -7,7 +7,7 @@ const now = new Date("2026-06-01T00:00:00Z");
 
 const candidate = (kind: "movie" | "show", tmdbId: number, hints: Hint[], year = 2025): Candidate => ({
   kind, tmdbId, name: `T${tmdbId}`, year, genres: ["Drama"], overview: "x", posterPath: null,
-  hints, label: null, critics: null, audience: null,
+  originalLanguage: "en", voteCount: 100, voteAverage: 7, hints, label: null, critics: null, audience: null,
 });
 
 const taste: TasteView = {
@@ -35,6 +35,14 @@ describe("buildMessages", () => {
     expect(t).toContain("Gewalt als Selbstzweck");
     expect(t).toContain("Sex als Hauptinhalt");
     expect(t).not.toContain("gewalt_selbstzweck");
+  });
+
+  it("states the 1985 limit, prefers newer titles and restricts anime", () => {
+    const t = text(buildMessages(base));
+    expect(t).toContain(ERA_RULE);
+    expect(ERA_RULE).toContain("1985");
+    expect(ERA_RULE).toMatch(/je neuer/i);
+    expect(ERA_RULE).toMatch(/Anime/);
   });
 
   it("caps ratings at 150", () => {
@@ -65,6 +73,14 @@ describe("parseSuggestions", () => {
 
   it("drops too-young titles from perlen", () => {
     expect(parseSuggestions(rows({ perlen: [e("movie-1")] }), [candidate("movie", 1, ["perlen"], 2024)], now)).toEqual([]);
+  });
+
+  it("drops titles before 1985 and unknown anime even if the AI picks them", () => {
+    const old = candidate("movie", 1, ["neu"], 1984);
+    const anime = { ...candidate("show", 2, ["neu"]), genres: ["Animation"], originalLanguage: "ja", voteCount: 50 };
+    const ok = candidate("movie", 3, ["neu"], 1985);
+    const out = parseSuggestions(rows({ neu: [e("movie-1"), e("show-2"), e("movie-3")] }), [old, anime, ok], now);
+    expect(out).toEqual([{ row: "neu", items: [{ kind: "movie", tmdbId: 3, reason: "gut" }] }]);
   });
 
   it("requires matching hint for neu", () => {

@@ -28,7 +28,9 @@ function tmdbRoutes(routes: Record<string, number[]>) {
     const hit = Object.entries(routes).find(([prefix]) => path.startsWith(prefix));
     if (hit) return { results: hit[1].map((id) => ({ id })) };
     const detail = /^\/(movie|tv)\/(\d+)$/.exec(path);
-    return detail ? { title: `T${detail[2]}`, name: `T${detail[2]}`, genres: [], overview: "" } : { results: [] };
+    return detail
+      ? { title: `T${detail[2]}`, name: `T${detail[2]}`, release_date: "2015-05-01", genres: [], overview: "", original_language: "en" }
+      : { results: [] };
   });
 }
 
@@ -119,13 +121,34 @@ describe("collectCandidates", () => {
     const discover = mockTmdb.mock.calls.find(([p]) => p === "/discover/movie")![1];
     expect(discover["primary_release_date.lte"] <= "2023-11-15").toBe(true);
     expect(discover.with_genres).toBe("18");
+    expect(discover["primary_release_date.gte"]).toBe("1985-01-01");
+    const discoverTv = mockTmdb.mock.calls.find(([p, q]) => p === "/discover/tv" && q.sort_by === "vote_average.desc")![1];
+    expect(discoverTv["first_air_date.gte"]).toBe("1985-01-01");
+  });
+
+  it("drops titles before 1985 and anime that is not very well known", async () => {
+    const user = await createUser();
+    await prisma.titleInfo.createMany({
+      data: [
+        { kind: "movie", tmdbId: 540, name: "Der Dieb von Bagdad", year: 1940, genres: ["Fantasy"], overview: "", originalLanguage: "en" },
+        { kind: "movie", tmdbId: 541, name: "Zurück in die Zukunft", year: 1985, genres: ["Sci-Fi"], overview: "", originalLanguage: "en" },
+        { kind: "movie", tmdbId: 542, name: "Kleiner Anime", year: 2022, genres: ["Animation"], overview: "", originalLanguage: "ja", voteCount: 80, voteAverage: 7.9 },
+        { kind: "movie", tmdbId: 543, name: "Your Name", year: 2016, genres: ["Animation"], overview: "", originalLanguage: "ja", voteCount: 11000, voteAverage: 8.5 },
+      ],
+    });
+    mockMdblist.mockImplementation(async (path) =>
+      path.includes("/movie") ? [540, 541, 542, 543].map((tmdb) => ({ ids: { tmdb } })) : [],
+    );
+    tmdbRoutes({});
+    const ids = (await collectCandidates(user.id, null)).map((c) => c.tmdbId).sort();
+    expect(ids).toEqual([541, 543]);
   });
 
   it("caps at 500", async () => {
     const user = await createUser();
     const ids = Array.from({ length: 600 }, (_, i) => 10000 + i);
     await prisma.titleInfo.createMany({
-      data: ids.map((tmdbId) => ({ kind: "movie", tmdbId, name: "N", genres: [], overview: "" })),
+      data: ids.map((tmdbId) => ({ kind: "movie", tmdbId, name: "N", year: 2015, genres: [], overview: "", originalLanguage: "en" })),
     });
     mockMdblist.mockResolvedValue(ids.map((tmdb) => ({ tmdb })));
     tmdbRoutes({});
@@ -140,8 +163,8 @@ describe("collectCandidates", () => {
     await prisma.tasteProfile.create({ data: { userId: user.id, genres: [], persons: [{ id: "p", name: "A", limits }] } });
     await prisma.titleInfo.createMany({
       data: [
-        { kind: "movie", tmdbId: 530, name: "H", genres: ["Horror"], overview: "" },
-        { kind: "movie", tmdbId: 531, name: "D", genres: ["Drama"], overview: "" },
+        { kind: "movie", tmdbId: 530, name: "H", year: 2015, genres: ["Horror"], overview: "", originalLanguage: "en" },
+        { kind: "movie", tmdbId: 531, name: "D", year: 2015, genres: ["Drama"], overview: "", originalLanguage: "en" },
       ],
     });
     mockMdblist.mockImplementation(async (path) =>

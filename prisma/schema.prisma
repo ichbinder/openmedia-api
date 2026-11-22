@@ -702,15 +702,18 @@ model TitleDismissal {
 }
 
 model TitleInfo {
-  id         String   @id @default(uuid())
-  kind       String
-  tmdbId     Int      @map("tmdb_id")
-  name       String
-  year       Int?
-  genres     String[]
-  overview   String
-  posterPath String?  @map("poster_path")
-  fetchedAt  DateTime @default(now()) @map("fetched_at")
+  id               String   @id @default(uuid())
+  kind             String
+  tmdbId           Int      @map("tmdb_id")
+  name             String
+  year             Int?
+  genres           String[]
+  overview         String
+  posterPath       String?  @map("poster_path")
+  originalLanguage String?  @map("original_language")
+  voteCount        Int?     @map("vote_count")
+  voteAverage      Float?   @map("vote_average")
+  fetchedAt        DateTime @default(now()) @map("fetched_at")
 
   @@unique([kind, tmdbId])
   @@map("title_info")

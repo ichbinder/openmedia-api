@@ -3,6 +3,7 @@ import { tmdbGet } from "./tmdb.js";
 import { mdblistGet } from "./mdblist.js";
 import { getMeta } from "./meta-service.js";
 import { getTitleInfos, titleKey, type TitleInfoView } from "./title-info.js";
+import { isWanted, MIN_YEAR } from "./title-rules.js";
 import type { Kind } from "./title-meta.js";
 
 export type Hint = "neu" | "aehnlich" | "serien" | "perlen";
@@ -156,16 +157,17 @@ async function perlen(genres: string[], now: Date, random: () => number): Promis
   const cutoff = new Date(now);
   cutoff.setFullYear(cutoff.getFullYear() - 3);
   const common = { sort_by: "vote_average.desc", "vote_count.gte": PERLEN_MIN_VOTES };
+  const earliest = `${MIN_YEAR}-01-01`;
   const page = () => String(1 + Math.floor(random() * PERLEN_PAGES));
   const [movies, shows] = await Promise.all([
     results(
       "/discover/movie",
-      { ...common, ...genreFilter(genres, MOVIE_GENRES), "primary_release_date.lte": isoDate(cutoff), page: page() },
+      { ...common, ...genreFilter(genres, MOVIE_GENRES), "primary_release_date.gte": earliest, "primary_release_date.lte": isoDate(cutoff), page: page() },
       "movie",
     ),
     results(
       "/discover/tv",
-      { ...common, ...genreFilter(genres, TV_GENRES), "first_air_date.lte": isoDate(cutoff), page: page() },
+      { ...common, ...genreFilter(genres, TV_GENRES), "first_air_date.gte": earliest, "first_air_date.lte": isoDate(cutoff), page: page() },
       "show",
     ),
   ]);
@@ -239,7 +241,7 @@ export async function collectCandidates(
   const kept = ranked
     .filter((i) => {
       const info = infos.get(titleKey(i));
-      return info && !(horrorExcluded && info.genres.includes(HORROR_GENRE));
+      return info && isWanted(info) && !(horrorExcluded && info.genres.includes(HORROR_GENRE));
     })
     .slice(0, MAX_CANDIDATES);
 

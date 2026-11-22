@@ -22,7 +22,7 @@ const KEY = "sk-secret-key";
 
 const candidate = (tmdbId: number, kind: "movie" | "show" = "movie"): Candidate => ({
   kind, tmdbId, name: `Titel ${tmdbId}`, year: 2026, genres: [], overview: "", posterPath: `/p${tmdbId}.jpg`,
-  hints: ["neu"], label: null, critics: null, audience: null,
+  originalLanguage: "en", voteCount: 100, voteAverage: 7, hints: ["neu"], label: null, critics: null, audience: null,
 });
 
 const answer = (ids: string[]) => ({
@@ -40,7 +40,7 @@ describe("/suggestions", () => {
 
   const seedInfos = (ids: number[]) =>
     prisma.titleInfo.createMany({
-      data: ids.map((tmdbId) => ({ kind: "movie", tmdbId, name: `Titel ${tmdbId}`, year: 2026, overview: "", posterPath: `/p${tmdbId}.jpg` })),
+      data: ids.map((tmdbId) => ({ kind: "movie", tmdbId, name: `Titel ${tmdbId}`, year: 2026, overview: "", posterPath: `/p${tmdbId}.jpg`, originalLanguage: "en" })),
     });
 
   beforeEach(async () => {
@@ -172,6 +172,28 @@ describe("/suggestions", () => {
     await request(app).put("/ratings/movie/1").set(auth(token)).send({ verdict: "up", tags: [] });
     expect((await request(app).post("/suggestions/dismiss").set(auth(token)).send({ kind: "movie", tmdbId: 2 })).status).toBe(204);
     expect(names((await get()).body)).toEqual([3]);
+  });
+
+  it("ältere Vorschläge vor 1985 und unbekannte Anime verschwinden beim Lesen", async () => {
+    await prisma.titleInfo.createMany({
+      data: [
+        { kind: "movie", tmdbId: 6, name: "Der Dieb von Bagdad", year: 1940, overview: "", originalLanguage: "en" },
+        { kind: "show", tmdbId: 7, name: "Kleiner Anime", year: 2023, genres: ["Animation"], overview: "", originalLanguage: "ja", voteCount: 40, voteAverage: 8 },
+      ],
+    });
+    await prisma.suggestionRun.create({
+      data: {
+        userId, status: "done", model: "m", finishedAt: new Date(),
+        suggestions: {
+          create: [
+            { row: "perlen", position: 0, kind: "movie", tmdbId: 6, reason: "Alt." },
+            { row: "neu", position: 1, kind: "show", tmdbId: 7, reason: "Anime." },
+            { row: "neu", position: 2, kind: "movie", tmdbId: 1, reason: "Neu." },
+          ],
+        },
+      },
+    });
+    expect(names((await get()).body)).toEqual([1]);
   });
 
   it("dismiss ist idempotent und prüft die Eingabe", async () => {

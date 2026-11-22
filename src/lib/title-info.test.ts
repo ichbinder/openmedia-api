@@ -34,6 +34,29 @@ describe("getTitleInfos", () => {
     expect(mockGet).toHaveBeenCalledTimes(2);
   });
 
+  it("stores original language and TMDB votes", async () => {
+    mockGet.mockResolvedValue({
+      name: "Frieren",
+      first_air_date: "2023-09-29",
+      genres: [{ name: "Animation" }],
+      original_language: "ja",
+      vote_count: 640,
+      vote_average: 8.8,
+    });
+    const result = await getTitleInfos([{ kind: "show", tmdbId: 9003 }]);
+    expect(result.get("show-9003")).toMatchObject({ originalLanguage: "ja", voteCount: 640, voteAverage: 8.8 });
+  });
+
+  it("refetches cached rows from before language and votes were stored", async () => {
+    await prisma.titleInfo.create({
+      data: { kind: "movie", tmdbId: 9004, name: "Alt", year: 1940, genres: [], overview: "", fetchedAt: new Date() },
+    });
+    mockGet.mockResolvedValue({ title: "Alt", release_date: "1940-12-25", genres: [], original_language: "en", vote_count: 300, vote_average: 7 });
+    const result = await getTitleInfos([{ kind: "movie", tmdbId: 9004 }]);
+    expect(mockGet).toHaveBeenCalledTimes(1);
+    expect(result.get("movie-9004")).toMatchObject({ originalLanguage: "en", voteCount: 300 });
+  });
+
   it("leaves unknown titles out of the map", async () => {
     mockGet.mockResolvedValue(null);
     const result = await getTitleInfos([{ kind: "show", tmdbId: 9002 }]);
