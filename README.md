@@ -43,7 +43,7 @@ npm run dev   # → http://localhost:4000
 ### Auth
 | Methode | Endpoint | Beschreibung |
 |---|---|---|
-| POST | `/auth/register` | Registrierung — nur mit `NODE_ENV=test`, sonst 404 (Konten legt der Betreiber an) |
+| POST | `/auth/register` | Registrierung — nur mit `NODE_ENV=test`, sonst 404 (Konten legt ein Admin über `POST /admin/users` an) |
 | POST | `/auth/login` | Login → JWT |
 | POST | `/auth/logout` | Logout |
 | GET | `/auth/me` | Aktueller User (JWT) |

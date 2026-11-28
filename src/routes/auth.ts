@@ -6,7 +6,34 @@ import { generateApiToken, ALLOWED_EXPIRY_DAYS, MAX_TOKENS_PER_USER, type Expiry
 
 const router = Router();
 
-// POST /auth/register — closed in production: the operator creates accounts.
+type NewAccount =
+  | { status: 201; user: { id: string; email: string; name: string } }
+  | { status: 400 | 409; error: string };
+
+export async function createAccount(body: Record<string, unknown>): Promise<NewAccount> {
+  const { email, password, name } = body;
+
+  if (typeof email !== "string" || typeof password !== "string" || typeof name !== "string" || !email || !password || !name) {
+    return { status: 400, error: "E-Mail, Passwort und Name sind erforderlich." };
+  }
+
+  if (password.length < 6) {
+    return { status: 400, error: "Passwort muss mindestens 6 Zeichen lang sein." };
+  }
+
+  const existing = await prisma.user.findUnique({ where: { email: email.toLowerCase() } });
+  if (existing) {
+    return { status: 409, error: "Ein Konto mit dieser E-Mail existiert bereits." };
+  }
+
+  const user = await prisma.user.create({
+    data: { email: email.toLowerCase(), name, password: await bcrypt.hash(password, 12) },
+    select: { id: true, email: true, name: true },
+  });
+  return { status: 201, user };
+}
+
+// POST /auth/register — closed in production: admins create accounts via POST /admin/users.
 // The test suites still sign users up through it.
 router.post("/register", async (req: Request, res: Response) => {
   if (process.env.NODE_ENV !== "test") {
@@ -14,36 +41,12 @@ router.post("/register", async (req: Request, res: Response) => {
     return;
   }
   try {
-    const { email, password, name } = req.body;
-
-    if (!email || !password || !name) {
-      res.status(400).json({ error: "E-Mail, Passwort und Name sind erforderlich." });
+    const result = await createAccount(req.body);
+    if (result.status !== 201) {
+      res.status(result.status).json({ error: result.error });
       return;
     }
-
-    if (password.length < 6) {
-      res.status(400).json({ error: "Passwort muss mindestens 6 Zeichen lang sein." });
-      return;
-    }
-
-    // Check if user exists
-    const existing = await prisma.user.findUnique({ where: { email: email.toLowerCase() } });
-    if (existing) {
-      res.status(409).json({ error: "Ein Konto mit dieser E-Mail existiert bereits." });
-      return;
-    }
-
-    // Hash password
-    const hashedPassword = await bcrypt.hash(password, 12);
-
-    // Create user
-    const user = await prisma.user.create({
-      data: {
-        email: email.toLowerCase(),
-        name,
-        password: hashedPassword,
-      },
-    });
+    const { user } = result;
 
     // Generate token
     const token = signToken({ userId: user.id, email: user.email });

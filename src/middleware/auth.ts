@@ -85,6 +85,18 @@ export function requireAdmin(req: AuthRequest, res: Response, next: NextFunction
 }
 
 /**
+ * For actions an extension or plugin token must never do: only a password login passes.
+ * Must be used after requireAuth.
+ */
+export function rejectApiTokens(req: AuthRequest, res: Response, next: NextFunction): void {
+  if (isApiToken(req.headers.authorization?.slice(7) ?? "")) {
+    res.status(403).json({ error: "Nur mit Anmeldung über die Webseite möglich." });
+    return;
+  }
+  next();
+}
+
+/**
  * Service token middleware — validates machine-to-machine auth.
  * Fast path: static SERVICE_API_TOKEN (backward compat).
  * Slow path: per-VPS token looked up in ServiceToken table.

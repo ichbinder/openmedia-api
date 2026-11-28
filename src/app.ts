@@ -18,6 +18,7 @@ import storageRoutes from "./routes/storage.js";
 import uploadRoutes from "./routes/uploads.js";
 import configRoutes from "./routes/config.js";
 import adminConfigRoutes from "./routes/admin-config.js";
+import adminUsersRoutes from "./routes/admin-users.js";
 import serviceApiRoutes from "./routes/service-api.js";
 import libraryRoutes from "./routes/library.js";
 import jellyfinRoutes from "./routes/jellyfin.js";
@@ -54,6 +55,7 @@ export function createApp() {
   app.use("/storage", storageRoutes);
   app.use("/config", configRoutes);
   app.use("/admin/config", adminConfigRoutes);
+  app.use("/admin/users", adminUsersRoutes);
   app.use("/service", serviceApiRoutes);
   app.use("/library", libraryRoutes);
   app.use("/jellyfin", jellyfinRoutes);
