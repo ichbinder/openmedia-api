@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from "vitest";
+import { describe, it, expect, beforeEach, vi } from "vitest";
 import request from "supertest";
 import { createApp } from "../app.js";
 import { prisma } from "../test/setup.js";
@@ -7,6 +7,21 @@ const app = createApp();
 
 describe("Auth Routes", () => {
   describe("POST /auth/register", () => {
+    it("ist außerhalb der Tests geschlossen", async () => {
+      vi.stubEnv("NODE_ENV", "production");
+      let res;
+      try {
+        res = await request(app)
+          .post("/auth/register")
+          .send({ email: "fremd@test.de", password: "test123", name: "Fremd" });
+      } finally {
+        vi.unstubAllEnvs();
+      }
+
+      expect(res.status).toBe(404);
+      expect(await prisma.user.findUnique({ where: { email: "fremd@test.de" } })).toBeNull();
+    });
+
     it("registriert einen neuen User", async () => {
       const res = await request(app)
         .post("/auth/register")

@@ -6,8 +6,13 @@ import { generateApiToken, ALLOWED_EXPIRY_DAYS, MAX_TOKENS_PER_USER, type Expiry
 
 const router = Router();
 
-// POST /auth/register
+// POST /auth/register — closed in production: the operator creates accounts.
+// The test suites still sign users up through it.
 router.post("/register", async (req: Request, res: Response) => {
+  if (process.env.NODE_ENV !== "test") {
+    res.status(404).json({ error: "Not found" });
+    return;
+  }
   try {
     const { email, password, name } = req.body;
 
