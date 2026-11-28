@@ -10,10 +10,12 @@ type NewAccount =
   | { status: 201; user: { id: string; email: string; name: string } }
   | { status: 400 | 409; error: string };
 
-export async function createAccount(body: Record<string, unknown>): Promise<NewAccount> {
-  const { email, password, name } = body;
+export async function createAccount(body: Record<string, unknown> = {}): Promise<NewAccount> {
+  const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
+  const name = typeof body.name === "string" ? body.name.trim() : "";
+  const { password } = body;
 
-  if (typeof email !== "string" || typeof password !== "string" || typeof name !== "string" || !email || !password || !name) {
+  if (!email || !name || typeof password !== "string" || !password) {
     return { status: 400, error: "E-Mail, Passwort und Name sind erforderlich." };
   }
 
@@ -21,13 +23,13 @@ export async function createAccount(body: Record<string, unknown>): Promise<NewA
     return { status: 400, error: "Passwort muss mindestens 6 Zeichen lang sein." };
   }
 
-  const existing = await prisma.user.findUnique({ where: { email: email.toLowerCase() } });
+  const existing = await prisma.user.findUnique({ where: { email } });
   if (existing) {
     return { status: 409, error: "Ein Konto mit dieser E-Mail existiert bereits." };
   }
 
   const user = await prisma.user.create({
-    data: { email: email.toLowerCase(), name, password: await bcrypt.hash(password, 12) },
+    data: { email, name, password: await bcrypt.hash(password, 12) },
     select: { id: true, email: true, name: true },
   });
   return { status: 201, user };

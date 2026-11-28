@@ -4,7 +4,6 @@ import { createAccount } from "./auth.js";
 
 const router = Router();
 
-// POST /admin/users — the only way to create an account outside the test suites
 router.post("/", requireAuth, rejectApiTokens, requireAdmin, async (req: AuthRequest, res: Response) => {
   try {
     const result = await createAccount(req.body);

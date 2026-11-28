@@ -79,5 +79,25 @@ describe("POST /admin/users", () => {
     expect((await post({ ...newAccount, email: ADMIN_EMAIL })).status).toBe(409);
     expect((await post({ ...newAccount, password: "kurz" })).status).toBe(400);
     expect((await post({ ...newAccount, name: ["kein", "text"] })).status).toBe(400);
+    expect((await post({ ...newAccount, name: "   " })).status).toBe(400);
+  });
+
+  it("antwortet 400 ohne JSON-Body", async () => {
+    const { jwt } = await login(ADMIN_EMAIL);
+
+    const res = await request(app).post("/admin/users").set("Authorization", `Bearer ${jwt}`);
+
+    expect(res.status).toBe(400);
+  });
+
+  it("speichert E-Mail und Name ohne Leerzeichen am Rand", async () => {
+    const { jwt } = await login(ADMIN_EMAIL);
+
+    const res = await request(app)
+      .post("/admin/users")
+      .set("Authorization", `Bearer ${jwt}`)
+      .send({ ...newAccount, email: "  Neu@Test.de ", name: " Neu " });
+
+    expect(res.body.user).toMatchObject({ email: "neu@test.de", name: "Neu" });
   });
 });
